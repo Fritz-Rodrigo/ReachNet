@@ -6,9 +6,10 @@ import glob
 # bup_path = "../g7_v100/bup/"
 # stl_path = "../g7_v100/ns/"
 # WSL:
-sf_path = "C:/Users/rodri/AppData/Local/Packages/CanonicalGroupLimited.Ubuntu_79rhkp1fndgsc/LocalState/rootfs/home/rodrigofritz/f10/"
+# sf_path = "C:/Users/rodri/AppData/Local/Packages/CanonicalGroupLimited.Ubuntu_79rhkp1fndgsc/LocalState/rootfs/home/rodrigofritz/f10/"
 # Linux:
 # sf_path = "../g7/"
+sf_path = "../../235"
 bup_path = sf_path
 stl_path = sf_path
 
@@ -51,16 +52,16 @@ if failures:
         print(f"  {f} → {msg}")
 
     # Write to log file
-    with open("./data/parsing_fail.log", "w") as log_file:
+    with open("./parsing_fail.log", "w") as log_file:
         log_file.write("Failed to parse the following filenames:\n")
         for f, msg in failures:
             log_file.write(f"{f} -> {msg}\n")
 
-    print("\n📝 Failures saved to './data/parsing_fail.log'.")
+    print("\n📝 Failures saved to './parsing_fail.log'.")
 
 # Inspect one of the succesfully parsed metadata dictionaries
 if successes:
-    with open("./data/log_success.txt", "w") as f:
+    with open("./log_success.txt", "w") as f:
         f.writelines(f"{s}\n" for s in successes)
     
     print("\nExample of parsed metadata:")

@@ -191,6 +191,80 @@ def train_model(sf_path, bup_path, stl_path,
     torch.save(model.state_dict(), save_name)
     print(f'💾 Saved {save_name}\n')
 
+    # --- Visualize conv1 learned 3D filters ---
+    weights = model.conv1.weight.detach().cpu()  # shape: (8, 1, 3, 3, 3)
+    fig, axes = plt.subplots(8, 3, figsize=(6, 14))
+    for filter_idx in range(8):
+        for depth_idx in range(3):
+            ax = axes[filter_idx, depth_idx]
+            ax.imshow(weights[filter_idx, 0, depth_idx], cmap='gray')
+            if filter_idx == 0:
+                ax.set_title(f'Depth {depth_idx}')
+            ax.axis('off')
+
+    plt.tight_layout()
+    filter_plot_name = os.path.join(plot_dir, f'conv1_filters_ep{epochs}.png')
+    plt.savefig(filter_plot_name)
+    plt.close()
+    print(f'🔍 Saved conv1 filter plot to "{filter_plot_name}"\n')
+    # ------------------------------------------
+
+    # --- Visualize feature maps on a validation sample ---
+    activations = {}
+    def get_activation(name):
+        def hook(module, inp, out):
+            activations[name] = out.detach().cpu()
+        return hook
+
+    # Register forward hooks
+    h1 = model.conv1.register_forward_hook(get_activation('conv1'))
+    h2 = model.conv2.register_forward_hook(get_activation('conv2'))
+    h3 = model.conv3.register_forward_hook(get_activation('conv3'))
+
+    # Grab the first valid batch from val_loader
+    model.eval()
+    with torch.no_grad():
+        for batch in val_loader:
+            if batch is not None:
+                sample_sf, _, _, sample_fnames, _ = batch
+                sample_sf = sample_sf[0:1].to(device).float()  # Shape: (1, 1, D, H, W)
+                sample_name = sample_fnames[0]
+                _ = model(sample_sf)
+                break
+
+    # Remove hooks to clean up
+    h1.remove()
+    h2.remove()
+    h3.remove()
+
+    # Squeeze batch and channel dims -> shape becomes (D, H, W)
+    sf_3d = sample_sf.squeeze().cpu()
+
+    # Since interior = -1 and exterior = +1, min(dim=0) captures the interior silhouette
+    input_silhouette = sf_3d.min(dim=0).values  # Shape: (H, W)
+
+    # Plot Maximum Intensity Projection (MIP) + surface contour for each layer
+    layer_grids = [('conv1', 2, 4), ('conv2', 4, 4), ('conv3', 4, 8)]
+    for layer_name, rows, cols in layer_grids:
+        act = activations[layer_name].squeeze(0)  # Shape: (C, D, H, W)
+        act_mip = act.max(dim=1).values           # Max projection along Depth -> (C, H, W)
+
+        fig, axes = plt.subplots(rows, cols, figsize=(cols * 2.5, rows * 2.5))
+        for idx, ax in enumerate(axes.flat):
+            ax.imshow(act_mip[idx], cmap='viridis')
+            # Zero-crossing (0.0) sits right between -1 (interior) and +1 (exterior)
+            ax.contour(input_silhouette, levels=[0.0], colors='red', linewidths=0.8)
+            ax.set_title(f'Ch {idx}')
+            ax.axis('off')
+
+        plt.suptitle(f'{layer_name} MIP + Surface Contour (red) - {sample_name}')
+        plt.tight_layout()
+        act_plot_name = os.path.join(plot_dir, f'activations_{layer_name}_ep{epochs}.png')
+        plt.savefig(act_plot_name)
+        plt.close()
+        print(f'🧠 Saved {layer_name} feature maps to "{act_plot_name}"')
+    # -----------------------------------------------------
+
     now = datetime.now()
     print(f'Ended at: {now}\n')
 

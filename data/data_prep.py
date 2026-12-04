@@ -253,5 +253,6 @@ class data_prep(Dataset):
         """Convert a Trimesh object to a tensor representation."""
         vertices = torch.tensor(mesh.vertices, dtype=torch.float32)  # (V, 3) shape
         faces = torch.tensor(mesh.faces, dtype=torch.int64)  # (F, 3) shape
-        smoothed = bool(mesh.smoothed)
+        # smoothed = bool(mesh.smoothed)
+        smoothed = bool(getattr(mesh, "smoothed", mesh.metadata.get("smoothed", False)))
         return vertices, faces, smoothed
